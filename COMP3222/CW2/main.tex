@@ -1,0 +1,210 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{multicol} 
+\usepackage{graphicx}
+\usepackage{subfig}
+\usepackage[rightcaption]{sidecap}
+\usepackage{hyperref}
+
+\sidecaptionvpos{figure}{c}
+\makeatletter
+\newcommand*{\toccontents}{\@starttoc{toc}}
+\makeatother
+
+\title{COMP3222 Coursework 2}
+\author{Anna Kutseva}
+\renewcommand{\thesubsection}{(\alph{subsection})}
+\begin{document}
+	\begin{titlepage}
+		
+		\newcommand{\HRule}{\rule{\linewidth}{0.5mm}} 
+		
+		\center 
+		
+		\textsc{\LARGE University of Southampton}\\[1.5cm] 
+		\textsc{\Large BSc Computer Science}\\[0.5cm] 
+		\textsc{\large COMP3222 Machine Learning Technologies}\\[0.5cm]
+		
+		\HRule \\[0.4cm]
+		{ \huge \bfseries Coursework 2}\\[0.4cm] 
+		{ \Large \bfseries Anna Kutseva}\\[0.2cm]
+		\HRule \\[1.5cm]
+		
+		
+		{\Large 11 January 2019}
+		
+		\vfill
+		\toccontents
+	\end{titlepage}
+
+\section{Decision Tree}
+
+\subsection{Regularisation}
+
+\begin{center}
+  \begin{tabular}{l r}
+        \textbf{Hyperparameter} & \textbf{Value}\\
+        \hline
+        \texttt{criterion} &  entropy\\
+        \texttt{max\_depth} &  45\\
+        \texttt{max\_features} & 0.75  \\
+        \texttt{max\_leaf\_nodes} &  1150\\
+        \texttt{min\_samples\_split} &  5\\
+        \hline
+    \end{tabular}  
+\end{center}
+
+In order to avoid overfitting the training data, I decided to limit the maximum allowed values of the depth of the decision tree, the number of leaf nodes, as well as the number of samples required from a node to let it expand. I preferred to use entropy as a splitting criterion for two reasons: because it aims for splitting for the greatest information gain, and because it theoretically leads to forming more balanced trees, which would potentially let setting of the depth limit slightly lower. I also decided to narrow the number of features, having in mind that many of the 784 pixels that they correspond to are located at the sides of the image and therefore have little to no impact.
+
+To ensure I have chosen good values, I performed multiple grid searches\footnote{With fewer combinations for reasonable time complexity} and experimented with increasingly smaller increments to see if I could raise the F1 score further\footnote{I may have gone \textit{slightly} overboard with that}.
+\subsection{Accuracy}
+The efficiency of the classifier was tested against several performance measures.
+Accuracy score was measured through cross-validation - the mean average for the training set was \texttt{0.868}, and the mean average for the testing set was \texttt{0.867}.
+The weighted F1 score of the training set evaluated to \texttt{0.943}\footnote{All F1 scores were rounded up to the third digit.}.
+The weighted F1 score of the testing set evaluated to \texttt{0.886}.
+Confusion matrices were used to visualise the classification results and the difference between the training and testing set(See Figure \ref{fig:treeMatrix} below)
+
+\begin{figure}[h!]
+    \centering
+    \subfloat[Training set]{{\includegraphics[width=6.9cm]{fig1.png} }}%
+    \qquad
+    \subfloat[Testing set]{{\includegraphics[width=6.9cm]{fig2.png} }}%
+    \caption{Confusion matrices for the split data}%
+    \label{fig:treeMatrix}%
+\end{figure}
+
+\newpage
+\section{Ensemble learning}
+\subsection{Comparison}
+The mean average of the cross-validated accuracy scores of the newly built predictor turned out slightly lower than the ones of the single decision tree - the result for training data was \texttt{0.868}, and the result for testing data was \texttt{0.812}. However, accuracy is not as good of a performance measure as the other two the predictor was tested with, as it is very subjective when it comes to skewed data.
+
+With regards to precision and recall, the subject of the data justifies their equal importance, which was the reason why F1 is the main way of measuring model performance.
+
+The score of the training set reached \texttt{0.992}, and the  score of the testing set was \texttt{0.958}. These results, supported by the confusion matrices (See Figure \ref{fig:treeMatrix2}), imply minor overfitting during training, but also show the considerable increase by 0.049 and 0.072, or approximately 5\% and 7\% for training and testing respectively.
+
+
+\begin{figure}[h!]
+    \centering
+    \subfloat[Training set]{{\includegraphics[width=7cm]{wowFig.png} }}%
+    \qquad
+    \subfloat[Testing set]{{\includegraphics[width=7cm]{figRF.png} }}%
+    \caption{Confusion matrices of the ensemble predictor}%
+    \label{fig:treeMatrix2}%
+\end{figure}
+
+\subsection{Improvement justification}
+The change in performance for the better is due to the combined predictions of 100 decision trees the predictor is comprised of. Each tree proposes a classification for an instance, and the compound prediction is based on the one that wins the majority of votes. Provided that the trees are independent of each other, they all have different mappings of feature importance, and split their nodes using different conditions for the values of those features. As a result, predictions are improved based on wisdom of the crowd.
+
+\subsection{Predictor}
+The predictor that was built to make those predictions is a Random Forest Classifier. It used the same parameters, chosen by a grid search, as the single decision tree, applied on a hundred estimators.
+
+\subsection{Misclassification}
+According to the confusion matrices (concentrating on Figure \ref{fig:treeMatrix} (b))), it is evident that some digits end up being misclassified more than others. The more notable examples are the pairs of 3 and 5, and 4 and 9, likely due to their overlapping shapes. More examples can be seen in Figure \ref{fig:uglyDigits}.
+
+\begin{SCfigure}[1][h]
+    \centering
+    \includegraphics[scale=1]{fig4.png}
+    \caption{First 11 cells of a table showing all misclassifications. The displayed data was used to fetch instances and render their images}
+    \label{fig:table}
+\end{SCfigure}
+
+\begin{figure}[h!]
+    \centering
+    
+    \subfloat[7 mistaken fir 2,\newline index 16] {{\includegraphics[width=3.5cm]{wrong1.png} }}
+    \qquad
+    \subfloat[0 mistaken for 8,\newline index 75] {{\includegraphics[width=3.5cm]{wrong7.png} }}
+    \qquad
+    \subfloat[9 mistaken for 1,\newline index 172] {{\includegraphics[width=3.5cm]{172.png} }}
+    \qquad
+    \subfloat[6 mistaken for 5,\newline index 2289] {{\includegraphics[width=3.5cm]{2289.png} }}
+    
+    \subfloat[8 mistaken for 1,\newline index 4670] {{\includegraphics[width=3.5cm]{81.png} }}
+    \qquad
+    \subfloat[0 mistaken for 8,\newline index 6426] {{\includegraphics[width=3.5cm]{6426.png} }}
+    \qquad
+    \subfloat[7 mistaken for 9,\newline index 13679] {{\includegraphics[width=3.5cm]{13679.png} }}
+    \qquad
+    \subfloat[5 mistaken for 3,\newline index 13773] {{\includegraphics[width=3.5cm]{35.png} }}
+    
+    \caption{Examples of various misclassified digits (indexes only apply for the given set, as it has been shuffled and split)}
+    \label{fig:uglyDigits}%
+\end{figure}
+
+
+\newpage
+\clearpage
+\section{Recursive Neural Network}
+\subsection{Implementation}
+\begin{center}
+  \begin{tabular}{l r}
+        \textbf{Hyperparameter} & \textbf{Value}\\
+        \hline
+        \texttt{Number of epochs} &  1500\\
+        \texttt{Batch size} &  100\\
+        \texttt{Learning rate} &  0.001\\
+        \texttt{Number of steps} &  20\\
+        \texttt{Number of neurons} &  100\\
+        \hline
+    \end{tabular}  
+\end{center}
+
+Training for 1500 epochs is a reasonable amount of time, because going less than that would require way too high of a learning rate to get a reasonable error rate in time.
+When choosing the number of windows to evaluate per training run, the difference between a batch size of 50 and 100 was not too big, but there was reduction of variance per training step.
+I started with a high learning rate, but it got gradually decreased to 0.005\footnote{In the sections regarding comparing SGD with Adam I used 0.001, since it worked better in favour of SGD. Section 1(a) was written last, to concentrate on looking for better hyperparameters, as SGD would only work with a batch size of 1 and I wanted to present a fair comparison.}.
+Increasing the number of steps over 20 does not yield any lower error rate. In fact, the difference in MSE between 1, 5, 10 and 20 was minimal, but I pressed for optimal results, so I left it at 20.
+Using less that 50 neurons led to a drop in final accuracy, and more than 200 did not perform much better than 100, so the latter was the chosen number.
+The final MSE value of the model was \texttt{7.357960566878319e-05}
+
+
+\subsection{Stochastic Gradient Descent}
+
+Before including SGD, the batch size was reduced to 1 to conform with the definition of this optimiser.
+
+I have plotted in Figure \ref{fig:g1} (b) MSE values throughout epochs to show the gradual, yet somewhat chaotic lowering of the MSE over training time.
+
+\begin{figure}[h!]
+    \centering
+    \subfloat[Predictions (green) plotted over data (blue)]{{\includegraphics[width=7cm]{graph1.png} }}
+    \qquad
+    \subfloat[MSE on training data over time]{{\includegraphics[width=7cm]{graph1a.png} }}%
+    \caption{SGD optimiser with a batch size = 1, steps=20 and learning rate of 0.001\\
+    Best MSE on training data: \texttt{0.0010528659913688898}}%
+    \label{fig:g1}%
+\end{figure}
+
+SGD trains for a single time window per training session, so effectively improves its performance for a single scenario at a time (i.e. traffic increasing or decreasing) rather than attempting to tune weights for every scenario included in the training batch at the same time. This can lead to greater accuracy than normal batch learning with, e.g. the \texttt{GradientDecsentOptimiser}, but at the cost of drastically increased training time.
+
+\newpage
+\subsection{Adam}
+
+In Figure \ref{fig:g2} Adam's prediction success and decrease in MSE can be observed. Visually, the predictions entirely overlap with original data. The MSE reaches such low values that it is expressed in E notation. Minimal error rates are met much sooner than with SGD.
+
+\begin{figure}[h!]
+    \centering
+    \subfloat[Predictions (green) plotted over all data (blue)]{{\includegraphics[width=7cm]{graph2.png} }}
+    \qquad
+    \subfloat[MSE on training data over time]{{\includegraphics[width=7cm]{graph2a.png} }}
+    \caption{Adam optimiser with a batch size = 1, steps=20 and learning rate of 0.001\\
+    Best MSE on training data: \texttt{1.7188775018439628e-05}}
+    \label{fig:g2}
+\end{figure}
+
+Replacing SGD with Adam proved to be an improvement both in terms of error rate improvement and time required.
+Figure \ref{fig:g3} supports this claim.
+
+\begin{figure}[h!]
+    \centering
+    \subfloat[SGD predictions (green) plotted over test data (blue)]{{\includegraphics[width=6.6cm]{1.png} }}
+    \qquad
+    \subfloat[Adam predictions (green) plotted over test data (blue)]{{\includegraphics[width=6.6cm]{2.png} }}
+    
+    \subfloat[Best MSE: \texttt{0.004962871316820383}\newline SGD on test data]{{\includegraphics[width=6.6cm]{3.png} }}
+    \qquad
+    \subfloat[Best MSE: \texttt{8.212305692723021e-05}\newline Adam on test data]{{\includegraphics[width=6.6cm]{4.png} }}
+    
+    \caption{Comparison on the test set of the 2 optimisers with batch size = 1 and learning rate of 0.001}
+    \label{fig:g3}
+\end{figure}
+
+\end{document} 

@@ -1,0 +1,549 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.8in]{geometry}
+\usepackage[]{textcomp}
+\usepackage{graphicx}
+\usepackage{listings} 
+\usepackage{hyperref}
+\usepackage{pgfplotstable}
+\usepackage{pgfplots}
+\usepackage{multicol}
+\usepackage{color}
+
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\lstset{
+	numbers=left, 
+	numberstyle=\small, 
+	numbersep=8pt, 
+	frame = single, 
+	framexleftmargin=20pt,
+	framexrightmargin=20pt,
+	showstringspaces=false}
+\pgfplotsset{compat=1.15} 
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{1mm}}
+\center
+\textsc{\Large University of Southampton}\\[1cm]
+\textsc{\Large BSc Computer Science}\\[1cm]
+\textsc{\large COMP2208 Intelligent Systems}\\[1cm]
+\HRule \\[0.8cm]
+{\huge \bfseries Search Methods}\\[0.8cm]
+\HRule \\[1.5cm]
+\Huge Anna Kutseva\\
+\Large ID: 28827082\\[6cm]
+{\large November,2017}\\[6cm]
+%\tableofcontents
+\end{titlepage}
+
+\section*{Approach}
+\textbf{All 4 search implementations start by resetting the class variable that keeps track of visited nodes. Then they check if the root matches the goal state.}
+\subsection*{Node class}
+The creation of a \texttt{Node} class is the most intuitive way of storing all needed information. According to the pseudo code snippets presented in the textbook\cite{textbook} the class should take as parameters \texttt{state, parent, action, and path cost}, however, the path cost, or depth in the tree can easily be obtained by incrementing the parent's depth by one. Same thing applies to the state of the node, which can be computed by applying the given \textit{action} on the node's parent. For this reason, the Node class used for my search analysis only takes two arguments in its constructor - \textit{parent node} and \textit{direction} \footnote{which to me sounds better and more specific in this case than the abstract \textit{action}}. The latter is a value taken from the enumerator class of the same name. The node state is represented by a 2-dimensional array of characters, acting as the tiles of the grid. The location of the agent is not stored in variables to avoid some easily avoided errors, and it's determined on the go.
+\subsection*{Helper methods in the Grid World}
+\begin{itemize}
+\item \texttt{Get Start State} - generates a start state for any size of the world.
+\item \texttt{Get Valid Moves} - creates an array list of all the moves that do not collide with the border. It is used to avoid actions in which the agent stays still, because strictly speaking no move has been made and its a pointless duplication of a depth level.
+\item \texttt{Move Agent} - clones the state of the passed node passed to it and applies the passed action by swapping elements of the matrix. Due to the way 2D arrays are visualised in the Node class, the states are technically transposed matrices, since X actually responds to the vertical position and Y - to the horizontal. In the case a move through a wall is suggested, the agent simply stays in place.
+\item \texttt{Goal Reached} - Ensures whether the state passed to it abides to the rules of having the tower be positioned in the left to the middle column (or in the middle column if the world has an odd number of tiles on each side)
+\end{itemize}
+\subsection*{Depth First Search}
+As the tree branches infinitely deep, the search initiates an infinite loop that would only break when the solution is found. With each iteration the current node is checked and, if it is not a solution, a child with a random direction assigned to it is created. The random generation of a single child node is necessary because an ordered search algorithm of this type on an tree with infinite depth would make the agent endlessly slide against the borders as per the order of the possible directions.
+\subsection*{Breadth First Search}
+Inspired by the pseudo code in the text book\cite{textbook} The \texttt{frontier} queues all the children of already visited nodes. As long as it is not empty, the search continues and the \texttt{frontier} grows. I had too allocate some extra ram to avert running out of memory. The filtering of valid moves came especially in handy here due to the immense heap overloading which did not allow me to find a solution before my computer gave up trying.
+\subsection*{Iterative Deepening Search}
+Followed the pseudo code in Wikipedia\cite{wikipedia} - used a separate \texttt{Depth Limited Search Method} to call recursively. 
+\subsection*{A* Heuristic Search}
+Although my implementation of this last search was not completed, I did implement a handful of helpful methods for determining the position of a certain character and calculating the Manhattan distance to its desired position. My choice for heuristic function is the sum of the Manhattan distances of all block tiles multiplied by the number of tiles that are already in place. In the case of no tiles in place, the multiplicand remains at a minimum of 1.
+
+\newpage
+\section*{Evidence}
+In the form of console output
+\setlength{\columnsep}{55pt}
+\begin{multicols}{2}
+
+\lstset{caption=\textsc{Depth First} in action, numbers = none,  basicstyle=\ttfamily\large, breaklines=true, frame=none, backgroundcolor=\color{backcolour}}
+\begin{lstlisting}
+START STATE:
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ A ,  B ,  C ,  @ ]
+
+Step 0: Agent goes UP
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  @ ]
+[ A ,  B ,  C ,  - ]
+
+Step 1: Agent goes DOWN
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ A ,  B ,  C ,  @ ]
+
+Step 2: Agent goes UP
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  @ ]
+[ A ,  B ,  C ,  - ]
+
+Step 3: Agent goes LEFT
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  @ ,  - ]
+[ A ,  B ,  C ,  - ]
+
+Step 4: Agent goes DOWN
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  C ,  - ]
+[ A ,  B ,  @ ,  - ]
+
+Step 5: Agent goes LEFT
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  C ,  - ]
+[ A ,  @ ,  B ,  - ]
+
+.
+.
+.
+
+Step 8569:Agent goes DOWN
+[ - ,  - ,  - ,  - ]
+[ @ ,  - ,  - ,  - ]
+[ B ,  A ,  - ,  - ]
+[ - ,  C ,  - ,  - ]
+
+Step 8570:Agent goes UP
+[ @ ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ B ,  A ,  - ,  - ]
+[ - ,  C ,  - ,  - ]
+
+Step 8571:Agent goes RIGHT
+[ - ,  @ ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ B ,  A ,  - ,  - ]
+[ - ,  C ,  - ,  - ]
+
+Step 8572:Agent goes DOWN
+[ - ,  - ,  - ,  - ]
+[ - ,  @ ,  - ,  - ]
+[ B ,  A ,  - ,  - ]
+[ - ,  C ,  - ,  - ]
+
+Step 8573:Agent goes DOWN
+[ - ,  - ,  - ,  - ]
+[ - ,  A ,  - ,  - ]
+[ B ,  @ ,  - ,  - ]
+[ - ,  C ,  - ,  - ]
+
+FINAL STATE:
+Steps/depth - 8574
+[ - ,  - ,  - ,  - ]
+[ - ,  A ,  - ,  - ]
+[ @ ,  B ,  - ,  - ]
+[ - ,  C ,  - ,  - ]
+
+
+\end{lstlisting}
+\end{multicols}
+\newpage
+\begin{multicols}{2}
+\lstset{caption=\textsc{Depth First} for a 3x3 grid, numbers = none,  basicstyle=\ttfamily\Large, breaklines=true, frame=none, backgroundcolor=\color{backcolour}}
+\begin{lstlisting}
+START STATE:
+[ - ,  - ,  - ]
+[ - ,  - ,  - ]
+[ A ,  B ,  @ ]
+
+Step 0: Agent goes UP
+[ - ,  - ,  - ]
+[ - ,  - ,  @ ]
+[ A ,  B ,  - ]
+
+Step 1: Agent goes DOWN
+[ - ,  - ,  - ]
+[ - ,  - ,  - ]
+[ A ,  B ,  @ ]
+
+Step 2: Agent goes LEFT
+[ - ,  - ,  - ]
+[ - ,  - ,  - ]
+[ A ,  @ ,  B ]
+
+Step 3: Agent goes LEFT
+[ - ,  - ,  - ]
+[ - ,  - ,  - ]
+[ @ ,  A ,  B ]
+
+Step 4: Agent goes UP
+[ - ,  - ,  - ]
+[ @ ,  - ,  - ]
+[ - ,  A ,  B ]
+
+Step 5: Agent goes RIGHT
+[ - ,  - ,  - ]
+[ - ,  @ ,  - ]
+[ - ,  A ,  B ]
+
+.
+.
+.
+
+Step 43:Agent goes UP
+[ - ,  - ,  - ]
+[ @ ,  A ,  - ]
+[ - ,  - ,  B ]
+
+Step 44:Agent goes DOWN
+[ - ,  - ,  - ]
+[ - ,  A ,  - ]
+[ @ ,  - ,  B ]
+
+Step 45:Agent goes UP
+[ - ,  - ,  - ]
+[ @ ,  A ,  - ]
+[ - ,  - ,  B ]
+
+Step 46:Agent goes DOWN
+[ - ,  - ,  - ]
+[ - ,  A ,  - ]
+[ @ ,  - ,  B ]
+
+Step 47:Agent goes RIGHT
+[ - ,  - ,  - ]
+[ - ,  A ,  - ]
+[ - ,  @ ,  B ]
+
+FINAL STATE:
+Steps/depth - 48
+[ - ,  - ,  - ]
+[ - ,  A ,  - ]
+[ - ,  B ,  @ ]
+
+
+\end{lstlisting}
+\end{multicols}
+\newpage
+\setlength{\columnsep}{45pt}
+\begin{multicols*}{2}
+\lstset{caption=\textsc{Breadth First} in action, numbers = none,  basicstyle=\ttfamily\small, breaklines=true, frame=none, backgroundcolor=\color{backcolour}}
+\begin{lstlisting}
+START STATE:
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ - ,  - ,  - ,  - ]
+[ A ,  B ,  C ,  @ ]
+
+Step 0:
+Nodes in fringe before expanding a node: 1
+Nodes in fringe after expanding the a node: 0
+Nodes queued for fringe: 2
+
+Step 1:
+Nodes in fringe before expanding a node: 2
+Nodes in fringe after expanding the a node: 1
+Nodes queued for fringe: 3
+
+Step 2:
+Nodes in fringe before expanding a node: 4
+Nodes in fringe after expanding the a node: 3
+Nodes queued for fringe: 3
+
+Step 3:
+Nodes in fringe before expanding a node: 6
+Nodes in fringe after expanding the a node: 5
+Nodes queued for fringe: 4
+
+Step 4:
+Nodes in fringe before expanding a node: 9
+Nodes in fringe after expanding the a node: 8
+Nodes queued for fringe: 3
+
+Step 5:
+Nodes in fringe before expanding a node: 11
+Nodes in fringe after expanding the a node: 10
+Nodes queued for fringe: 2
+
+FINAL STATE:
+[ - ,  - ,  - ,  - ]
+[ - ,  A ,  - ,  - ]
+[ @ ,  B ,  - ,  - ]
+[ - ,  C ,  - ,  - ]
+Depth - 14
+Nodes - 3700932
+Path  - [UP, LEFT, LEFT, DOWN, LEFT, UP, RIGHT, DOWN, RIGHT, UP, UP, LEFT, DOWN, LEFT]
+Fringe leftovers - 8275527
+\end{lstlisting}
+\lstset{caption=\textsc{Breadth First} in action for 3x3 grid, numbers = none,  basicstyle=\ttfamily\small, breaklines=true, frame=none, backgroundcolor=\color{backcolour}}
+\begin{lstlisting}
+START STATE:
+[ - ,  - ,  - ]
+[ - ,  - ,  - ]
+[ A ,  B ,  @ ]
+
+Step 0:
+Nodes in fringe before expanding a node: 1
+Nodes in fringe after expanding the a node: 0
+Nodes queued for fringe: 2
+
+Step 1:
+Nodes in fringe before expanding a node: 2
+Nodes in fringe after expanding the a node: 1
+Nodes queued for fringe: 3
+
+Step 2:
+Nodes in fringe before expanding a node: 4
+Nodes in fringe after expanding the a node: 3
+Nodes queued for fringe: 3
+
+Step 3:
+Nodes in fringe before expanding a node: 6
+Nodes in fringe after expanding the a node: 5
+Nodes queued for fringe: 4
+
+Step 4:
+Nodes in fringe before expanding a node: 9
+Nodes in fringe after expanding the a node: 8
+Nodes queued for fringe: 2
+
+Step 5:
+Nodes in fringe before expanding a node: 10
+Nodes in fringe after expanding the a node: 9
+Nodes queued for fringe: 2
+
+FINAL STATE:
+[ - ,  - ,  - ]
+[ - ,  A ,  - ]
+[ - ,  B ,  @ ]
+
+Depth - 6
+Nodes - 427
+Path  - [LEFT, LEFT, UP, RIGHT, DOWN, RIGHT]
+Fringe leftovers - 759
+\end{lstlisting}
+
+\end{multicols*}
+
+\newpage
+
+\begin{multicols}{2}
+\lstset{caption=\textsc{Iterative Deepening} in action, numbers = none,  basicstyle=\ttfamily\small, breaklines=true, frame=none, backgroundcolor=\color{backcolour}}
+\begin{lstlisting}
+
+START STATE:
+
+[ - ,  A ,  - ,  - ]
+[ - ,  B ,  - ,  - ]
+[ - ,  C ,  - ,  @ ]
+[ - ,  - ,  - ,  - ]
+
+Depth - 0
+Nodes visited - 0
+Nodes expanded - 0
+
+Depth - 1
+Nodes visited - 3
+Nodes expanded - 1
+
+Depth - 2
+Nodes visited - 15
+Nodes expanded - 5
+
+Depth - 3
+Nodes visited - 56
+Nodes expanded - 18
+
+Depth - 4
+Nodes visited - 190
+Nodes expanded - 60
+
+Depth - 5
+Nodes visited - 625
+Nodes expanded - 195
+
+.
+.
+.
+
+FINAL STATE:
+
+[ - ,  @ ,  - ,  - ]
+[ - ,  A ,  - ,  - ]
+[ - ,  B ,  - ,  - ]
+[ - ,  C ,  - ,  - ]
+
+Depth - 6
+
+Nodes visited - 1229
+
+Nodes expanded - 382
+
+Path - [LEFT, DOWN, LEFT, UP, UP, UP]
+
+\end{lstlisting}
+\lstset{caption=\textsc{Iterative Deepening} in action for 3x3 grid, numbers = none,  basicstyle=\ttfamily\small, breaklines=true, frame=none, backgroundcolor=\color{backcolour}}
+\begin{lstlisting}
+
+START STATE:
+[ - ,  - ,  A ]
+[ B ,  - ,  - ]
+[ - ,  @ ,  - ]
+
+Depth - 0
+Nodes visited - 0
+Nodes expanded - 0
+Depth - 1
+Nodes visited - 3
+Nodes expanded - 1
+Depth - 2
+Nodes visited - 14
+Nodes expanded - 5
+Depth - 3
+Nodes visited - 49
+Nodes expanded - 17
+Depth - 4
+Nodes visited - 148
+Nodes expanded - 53
+Depth - 5
+Nodes visited - 439
+Nodes expanded - 153
+Depth - 6
+Nodes visited - 1242
+Nodes expanded - 445
+Depth - 7
+Nodes visited - 3581
+Nodes expanded - 1249
+Depth - 8
+Nodes visited - 10016
+Nodes expanded - 3589
+Depth - 9
+Nodes visited - 28739
+Nodes expanded - 10025
+.
+.
+.
+FINAL STATE:
+[ - ,  - ,  - ]
+[ - ,  A ,  @ ]
+[ - ,  B ,  - ]
+
+Depth - 10
+Nodes visited - 51758
+Nodes expanded - 18399
+Path - [RIGHT, UP, UP, LEFT, DOWN, LEFT, DOWN, RIGHT, UP, RIGHT]
+\end{lstlisting}
+
+\end{multicols}
+
+\section*{Scalability Study}
+In order to compare the performance of the various search methods I played around with the position of the agent, the tower blocks, and the start and goal states. Thus, I obtained various problem depths to populate my graph with. I did not go over problem difficulty of 14 due to the excessive workload my PC seemed to struggle with.
+\begin{center}
+\includegraphics[scale=0.8]{graphA.png}
+\end{center}
+
+With the increase of problem difficulty the difference between the algorithms is practically invisible. For this reason I split the plot graph into 2.
+
+\begin{center}
+\includegraphics[scale=0.7]{graphB.png}
+\end{center}
+
+The difference between breadth first search and iterative deepening search is barely noticeable for solutions requiring less than 8 moves, yet breadth first is the more straightforward out of the two - thorough but not leading to redundancy. Depth first hardly compares. Its time complexity depends on nothing but chance. After rerunning it a couple of hundred times, one can notice a statistical pattern, but for elementary inputs, depth first is the worst choice.
+
+\begin{center}
+\includegraphics[scale=0.7]{graphC.png}
+\end{center}
+However, remaining steady after a substantial input increase is among the most crucial properties of an algorithm.\footnote{In a perfect world, where I would have managed to measure the real complexity of A* heuristic search, it would have been evident that out of the four, with no additional enhancements, the last algorithm has the most stable rate of growth due to its prioritising feature, making him optimal.} The rapidly increasing memory usage and the constant revisiting of nodes make iterative deepening to quickly succumb to the weight of the input, closely followed by breadth first, whose completeness has a negative impact as well once larger values  come into play.\\
+The peculiar effect of depth first's randomness is that it is not constrained in the way breadth first and iterative deepening are. The average number of nodes barely increases as much as the depth of the problem. It may seem counter intuitive but it still proves depth first search could be extremely useful in certain circumstances.\\
+I have included a table with all values I have tested to bring attention to the small, but consistent differences that cannot be seen in the graphs.
+
+\begin{center}
+\begin{tabular}{ |c|c|c|c| } 
+ \hline
+
+Depth&	DFS&	BFS&	IDS\\
+\hline
+1&	7593&	2&	2\\
+2&	16906&	4&	5\\
+3&	24858&	18&	26\\
+4&	24645&	25&	38\\
+5&	25571&	108&	157\\
+6&	31339&	853&	1229\\
+7&	30707&	3336&	2143\\
+8&	32774&	2468&	3588\\
+9&	37414&	13729&	19880\\
+10&	34476&	85632&	123901\\
+11&	38458&	105741&	153062\\
+12&	37361&	873653&	1264415\\
+13&	33294&	1525122	&2207119\\
+14&	34805&	3700932&	5356060\\
+\hline
+\end{tabular}
+\end{center}
+
+
+\newpage
+\section*{Extras and Limitations}
+\subsection*{Better validation of nodes}
+When playing the 8-puzzle, any move that mirrors the previous one is redundant. \\
+The original method who determines which actions are possible to take could easily be extended to also filter opposite consecutive directions by adding additional conditions.
+
+\lstset{language=Java, breaklines=true, showstringspaces=false}
+\begin{lstlisting}
+    ArrayList<Direction> getValidMovesBetter(Node currNode) {
+        ArrayList<Direction> validMoves = new ArrayList<>();
+        if (currNode.getAction() == null) {
+            validMoves.add(Direction.UP);
+            validMoves.add(Direction.LEFT);
+        } else {
+            if (currNode.getY() > 0 && !(currNode.getAction() == Direction.RIGHT)) validMoves.add(Direction.LEFT);
+            if (currNode.getY() < n - 1 && !(currNode.getAction() == Direction.LEFT))
+                validMoves.add(Direction.RIGHT);
+            if (currNode.getX() > 0 && !(currNode.getAction() == Direction.DOWN)) validMoves.add(Direction.UP);
+            if (currNode.getX() < n - 1 && !(currNode.getAction() == Direction.UP)) validMoves.add(Direction.DOWN);
+        }
+        return validMoves;
+    }
+\end{lstlisting}
+
+Thus the tree gets rid of many redundant branches, resulting in a major drop of visited nodes.\\
+The table below compares the number of visited nodes after searching for the solution of the original problem\footnote{The problem given in the coursework specifications with minimum path cost of 14}
+
+\begin{center}
+\begin{tabular}{ |c|c|c|c| } 
+ \hline
+ Search strategy        & DFS & BFS & IDS \\ \hline
+ Including mirror moves & 35152&3700932 &5356060\\
+ Excluding mirror moves & 20088 & 43949 & 82870\\ 
+ \hline
+\end{tabular}
+\end{center}
+
+The limitation even affects the depth first\footnote{DFS is measured by running the algorithm 400 times and taking the average} algorithm by letting it choose a sensible move with each iteration.\\
+In a way, this limitation gives \textit{a sprinkle of intelligence} to the agent.
+
+%\section{References}
+\begin{thebibliography}{9}
+\bibitem{textbook} 
+Russell, S. and Norvig, P. 
+\textit{ Artificial Intelligence: A Modern Approach}. 
+Prentice Hall, 2009
+
+\bibitem{wikipedia} 
+Wikipedia contributors.
+\textit{'Iterative deepening depth-first search', Wikipedia, The Free Encyclopedia}.
+\\\texttt{https://en.wikipedia.org/wiki/Iterative\_deepening\_depth-first\_search}.\\
+Wikipedia, The Free Encyclopedia, 26 Sep. 2017. Web. 29 Nov. 2017.
+ 
+\end{thebibliography}
+
+\newpage
+\section*{Code}
+\lstinputlisting[language=Java, breaklines=true, showstringspaces=false, caption=An enumerator for the directions]{Direction.java}
+\bigskip
+\lstinputlisting[language=Java, breaklines=true, showstringspaces=false, caption=Early version of the rest of the code]{GridWorld.java}
+\end{document}

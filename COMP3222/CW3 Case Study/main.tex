@@ -1,0 +1,253 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{multicol}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{subfig}
+
+\title{Case Study}
+\author{Anna Kutseva}
+\date{January 2019}
+
+\usepackage{natbib}
+\usepackage{graphicx}
+
+\makeatletter
+\newcommand*{\toccontents}{\@starttoc{toc}}
+\makeatother
+
+\begin{document}
+
+	\begin{titlepage}
+		
+		\newcommand{\HRule}{\rule{\linewidth}{0.5mm}} 
+		
+		\center 
+		
+		\textsc{\LARGE University of Southampton}\\[1.5cm] 
+		\textsc{\Large BSc Computer Science}\\[0.5cm] 
+		\textsc{\large COMP3222 Machine Learning Technologies}\\[0.5cm]
+		
+		\HRule \\[0.4cm]
+		{ \huge \bfseries Case Study on Fake News Detection on Twitter}\\[0.4cm] 
+		{ \Large \bfseries Anna Kutseva}\\[0.2cm]
+		\HRule \\[1.5cm]
+		
+		
+		%{\Large 11 January 2019}
+		
+		\vfill
+		\toccontents
+	\end{titlepage}
+
+\section{Introduction}\label{sec:intro}
+
+\subsection{Problem}
+In immensely popular social platforms such as Twitter, anyone can state anything. As long as posts conform to ethical standards, their credibility is not questioned. There is no separation between real and fake news, which indicates their equal, unfiltered exposure to the public.
+
+The main goal of this project is implementing an algorithm that can differentiate between tweets containing genuine or fabricated information.
+
+Since this is an academic prototype with no allocated resources, its hardware requirements are constrained to what one standard computer machine can handle, which means 8 to 16 GB of RAM, 4x2.60GHz CPU and 100MB of disk space will be enough, as the dataset itself, or even many copies of it, will not take much memory. 
+
+The performance benchmark that will determine a successful completion of the task is an F1 score over 80\% on unseen data. An additional aim is be to put emphasis on precision rather than recall. The intention is to identify as much fake news as possible, yet not necessarily all, and avoid flagging real news as fake. Taking into consideration the non-critical nature of Twitter, it can be safely assumed that a false alarm on a reliable source such as a report from a credible news source would potentially have a more of a negative reaction than a fake story that simply slipped through.
+
+The final algorithm could be utilised into a browser extension or a setting option in Twitter itself that either filters out fake news from the users' feed, or visually marks them as untrustworthy. Should such a realisation happen, its offline learning speed should not exceed one hour to allow for regular model tweaking as new event patterns unfold and online execution speed just minimal to avoid impact on the user's machine.
+
+\subsection{Data}
+The MediaEval 2015 `verifying multimedia use' challenge dataset whose contents the classifier is going to be based upon contains
+18364 tweet entries regarding some events in a tab-delimited CSV format. The set is divided into training and testing sub-sets with 14483 and 3781 data rows respectively\footnote{Or roughly 80\% for training and 20\% for testing}. The tweet properties provided and the contribution they can have in the algorithm are as follows: 
+
+\begin{description}
+    \item [\texttt{tweetId}] An 18-digit number, a unique property, but provides no useful information whatsoever. It can be only used for backwards traceability.
+    \item [\texttt{tweetText}] A string of the tweet's text content and any links shared. It is perhaps the most valuable piece of information from a single entry. It enables hashtag, mention, and emoji metric features to be engineered, as well as sentiment analysis and possibly further natural language processing. The mixture of languages is a potential complication, and its ramifications depend on how much the classifier is going to rely on the meaning of the text.
+    \item [\texttt{userId}] An 8- or 9-digit number, unique to each user. Not particularly useful by itself either, as generating maps to store user trust scores is not allowed in the scope on this project.
+    \item [\texttt{ImageId(s)}] One or more strings identifying an image. The pictures themselves are not available, which increases the difficulty of the problem, as there is no way to involve image processing for recognising manipulated photographs. While the strings themselves have identifying characteristics (some even contain a \textit{`fake'} sub-string), in a real situation they should not be considered as indicators of `realness' or `fakeness', owing to the users ability to label them as they like.
+    \item [\texttt{username}] A unique string identifying a user. It has the same weight and specification limitations as \texttt{userId} and \texttt{ImadeId(s)}
+    \item [\texttt{timestamp}] Exact time when the tweet was posted - including day of the week, month, date, exact time, time zone, and a year (up to 2015). It can be used to monitor traffic at a given time\footnote{Constrained within the given data.}.
+    \item [\texttt{\underline{label}}] Ground truth that will be used for training. It can have one of three string values: \textit{real}, \textit{fake}, and \textit{humor}. For the purposes of this project, which is to create a binary classifier, the \textit{humor} label will be treated as \textit{fake}, since it does not necessarily reflect truth. This, however, results in a major data skew. The sets of tweets have almost equally divided numbers of representatives of each label, which means that deeming humor-labelled entries as fake leads to a majority in fake posts of 2:1 over real ones. 
+\end{description}
+
+In terms of technical quality, the original data has 332 cases of unclosed quotation marks, which affect the integrity of the dataset. The broken entries lead to a difference in the number of rows when read in different program - in a plain text editor like Notepad++ all rows are shown normally, but when opened in a spreadsheet software, such as Microsoft Excel without any extra settings each broken entry gets concatenated with the next one.
+
+\section{Algorithm Design}
+\subsection{Pre-processing}
+To clean the data, but keep its integrity, make use of the features as much as possible and enable extensive feature engineering, two new CSV files are generated from the original sub-sets. They contain any new computed attributes that will be used in classification. The reading of the original CSVs is done by using the \texttt{pandas} library, and to make sure the 332 rows containing bad quoting are not read in as corrupted data, the quoting parameter is set to \textsc{quote\_none} \cite{mckinney2015pandas}.
+
+\subsection{Features}
+
+Most of the features used are generated from the data, rather than using the original data itself, mainly applying data transformation on the \texttt{tweetText} string. This produced a multitude of nominal attributes, the ideas of which came from a combination of research paper mentions and some additional reasoning discussed below. For instance, counting of punctuation, especially question and exclamation marks is mentioned in both \textit{``Detecting Fake News in Social Media Networks"}\cite{aldwairi2018} and \textit{``MCG-ICT at MediaEval 2015: Verifying Multimedia Use with a Two-Level Classification Model"}\cite{jin2015mcg}, the former of which has also considered the overabundance of capital letters as a feature; the latter discussed TF-IDF ranking, but as it was shown to cause over-fitting, that feature was excluded here. Natural language processing with \texttt{NLTK}\cite{gilbert2014vader} is involved in \texttt{positivity}, \texttt{negativity}, \texttt{neutrality}, and \texttt{compoundness}, used for sentiment analysis, following from the assumption that neutral tweets are more likely to be reporting legitimate events, while emotional ones might only be worded in such a way to grab the attention of browsing users.
+
+The complete set of features consists of:
+
+\begin{multicols}{3}
+\begin{description}
+    \item [\texttt{tweet\_length}] - \textit{integer} - The number of characters in the tweet (used to indicate information density).
+    \item [\texttt{word\_count}] - \textit{integer} - The number of words in the tweet (indicating complexity when in combination with other features).
+    \item [\texttt{mention\_count}] - \textit{integer} - The number of users ``mentioned'' using the \texttt{@} symbol in the tweet (perhaps citing sources).
+    \item [\texttt{qmark\_count}] - \textit{integer} - The number of \texttt{?} symbols in the tweet (typically reporting of news will not include many if any questions).
+    \item [\texttt{exmark\_count}] - \textit{integer} - The number of \texttt{!} symbols in the tweet (where exclamation might be intending to draw a user's eye rather than report an event).
+    \item [\texttt{fullstop\_count}] - \textit{integer} - The number of \texttt{.} symbols at the end of a sentence (as an indication of how well-formed the tweet is).
+    \item [\texttt{emoji\_count}]- \textit{integer} - Requires \texttt{pip install emoji} as a library to identify emoji over linguistic unicode characters in the tweet (where generally reputable news sources would use emoji sparingly).
+    \item [\texttt{hash\_count}] - \textit{integer} - The number of ``hashtags'' as indicated by the \texttt{#} symbol in the tweet (where a large number of hashtags might indicate a post trying to go viral as opposed to reporting news).
+    \item [\texttt{avg\_word\_length}] - \textit{float} - The average length of the words in the tweet (as another complexity identifier).
+    \item [\texttt{avg\_hash\_length}] - \textit{float} - The average length of hashtags included in a tweet (where longer hashtags are generally more descriptive and as such associated with specific events).
+    \item [\texttt{gov\_url}]  - \textit{boolean} - Whether the tweet contains a link to a government url (as an indicator of legitimacy). The 3 entries in the training set that did have such a url were all real. Unfortunately, none of the entries in the test set had it.
+    \item [\texttt{uppercase\_ratio}] - \textit{float} - The proportion of the tweet that is composed of uppercase characters from 0 to 1 (again as an indication of exclamation).
+    \item [\texttt{hash\_words\_ratio}] - \textit{float} - The proportion of words in the tweet that are actually hashtags (as reputable news organisations would tend to be sparing on their usage of hashtags)
+    \item [\texttt{user\_post\_count}] - \textit{integer} - The number of tweets the user has made (as reputable news organisations would be expected to report on all major news, but a fake news poster might only post a few tweets on the account before abandoning it for fear of any consequences being traced to them).
+    \item [\texttt{is\_retweet}] - \textit{boolean} - Whether the tweet contains a `RT', whereby a user is conciously indicating a retweet.
+    \item [\texttt{has\_https}]  - \textit{boolean} - Whether the tweet's media link is made via HTTPS or not (as reputable news media hosting sites should be conforming to security standards).
+    \item [\texttt{positivity}] - \textit{float} - Positive sentiment polarity score between 0 and 1 (to indicate a positive opinion piece)
+    \item [\texttt{negativity}] - \textit{float} - Negative sentiment polarity score between 0 and 1 (to indicate a negative opinion piece)
+    \item [\texttt{neutrality}] - \textit{float} - Neutral sentiment polarity score between 0 and 1 (as news should generally be reported without opinion)
+    \item [\texttt{compoundness}] - \textit{float} - Combined score of positivity, negativity and neutrality between -1 and 1
+    \item [\texttt{\underline{fakeness}}] - \textit{boolean} - String classifications translated to a binary variable to enable machine processing and conform with the use of \textit{humor} posts as \textit{fake}. \texttt{True} for \textit{fake}, \texttt{False} for \textit{real}.
+\end{description}
+\end{multicols}
+
+The classifier may not use the full set of features, but by providing them it is enabled to experiment and select those of the greatest importance.
+
+By selecting these features the dimensionality of the data is effectively reduced down from an incomprehensibly large set of input strings into a set of machine reasonable pieces of metadata. On top of this, though, no feature scaling has been required as they do not exceed reasonably calculable values.
+
+The choice of algorithm used for classification though is influenced by the Occam's Razor principle - if a simple approach is effective enough to solve a problem, there is little to no need for changing to a more complex method which only yields slightly better results. For this reason ensemble learning over decision trees via the \texttt{RandomForestClassifier} from Scikit-Learn \cite{scikit-learn} is used to identify the fake news posts. Internally the classifier creates a number of decision trees using a random subset of the features provided and takes a classification from each, outputting the final verdict as the strongest hard vote overall in an effort to compensate for the weaknesses and variance introduced by any single decision tree.
+
+As a simple extension to this classifier a cross-validating grid search\footnote{\texttt{CVGridSearch} from Scikit-Learn \cite{scikit-learn}} is used to determine the best hyperparameters as inputs. This helps to avoid the need for manual experimentation on each run which could result in missing potential improvements to the classifier. The values that can be seen in Table \ref{table:grid} are used in the different configurations to fairly compare their performance (See Section \ref{sec:3})
+
+\begin{table}[h!]
+\centering\caption{Hyperparameter values chosen by grid search}
+\begin{tabular}{|c|c|}
+\hline
+Hyperparameter      & Value \\ \hline
+\texttt{criterion}           & \texttt{gini}  \\ \hline
+\texttt{max\_depth}          & 100   \\ \hline
+\texttt{max\_features}       & 0.75  \\ \hline
+\texttt{max\_leaf\_nodes}    & 100   \\ \hline
+\texttt{min\_samples\_leaf}  & 10    \\ \hline
+\texttt{min\_samples\_split} & 50    \\ \hline
+\texttt{n\_estimators}       & 100   \\ \hline
+\end{tabular}
+\label{table:grid}
+\end{table}
+
+
+\newpage
+\clearpage
+\section{Evaluation}\label{sec:3}
+
+\subsection{Humour Label}
+One of the main issues with the provided data is its bias towards fake news. This leads the predictors' computations when fitting the data to set node splitting conditions for features that are more likely to classify entries as fake, even if they are real. This is particularly visible in Figure \ref{fig:bigDeal0}(b) - during testing the classifier labels nearly all tweets as fake, greatly lowering the precision that we are aiming for. However, by taking into account the fact that one third of the dataset consists of humour tweets, that are marked as fake during pre-processing, an alternative input can be tested - Figures \ref{fig:bigDeal0}(c) and (d) show a small, but notable improvement in testing performance for the price of some underfitting during training once all humor tweets have been excluded, demonstrating the difficulty of discerning a humor tweet from real news. To show how the classifier deals with this, in next sections evaluation will be done on both sets containing and not containing humor tweets.
+\begin{figure}[h!]
+    \centering
+    \subfloat[Train with humor\newline F1 = 0.8459370813507645 	\newline Precision 0.7521564117308798 	\newline Recall 0.9664344521849272]{{\includegraphics[width=4.5cm]{1a.png} }}
+    \qquad
+    \subfloat[Test with humor\newline F1 = 0.8023721750280493 	\newline Precision 0.6810884353741496 	\newline Recall 0.9762090483619345]{{\includegraphics[width=4.5cm]{1b.png} }}
+    
+    \subfloat[Train without humor\newline F1 = 0.8140474328902788 	\newline Precision 0.734336428823322 	\newline Recall 0.9131705890951616]{{\includegraphics[width=4.5cm]{1c.png} }}
+    \qquad
+    \subfloat[Test without humor\newline F1 = 0.8030129359751105 	\newline Precision 0.6920688681907987 	\newline Recall 0.9563182527301092]{{\includegraphics[width=4.5cm]{1d.png} }}
+    \caption{Normalised confusion matrices visualised using Scikit-Learn example documentation\cite{scikit-learn}}
+    \label{fig:bigDeal0}
+\end{figure}
+
+\newpage
+\subsection{Super-sampling}
+
+Another experiment aimed at bypassing the data bias is duplicating all real entries. The intention of this is to train on equal proportions of real and fake tweets without sacrificing potentially important data points, though this may cause the classifier to become overfit to the duplicated classification conditions. It is worth noting that when used in combination with humor tweet exclusion, this effectively means that the data will again be biased, but this time towards classifying posts as real. Interestingly enough, while introducing this strong overfitting in the training set, this configuration results in a significant improvement in testing (without humor), reaching F1 score over 70 (a 13\% increase), and is the first one to meet the initial requirement of higher precision than recall.
+
+\begin{figure}[h!]
+    \centering
+    \subfloat[Train with humor\newline F1 = 0.7371254075875991 	\newline Precision 0.723164415558038 	\newline Recall 0.7516360565758919]{{\includegraphics[width=5cm]{2a.png} }}
+    \qquad
+    \subfloat[Test with humor\newline F1 = 0.6867901972504482 	\newline Precision 0.5566860465116279 	\newline Recall 0.8962558502340093]{{\includegraphics[width=5cm]{2b.png} }}
+    \qquad
+    \subfloat[Train without humor\newline F1 = 0.6590743881754301 	\newline Precision 0.7364620938628159 	\newline Recall 0.5964040344978804]{{\includegraphics[width=5cm]{2c.png} }}
+    \qquad
+    \subfloat[Test without humor\newline F1 = 0.7639553429027114 	\newline Precision 0.7814029363784666 	\newline Recall 0.7472698907956318]{{\includegraphics[width=5cm]{2d.png} }}
+    \caption{}
+    \label{fig:bigDeal1}
+\end{figure}
+
+\newpage
+\subsection{Sub-sampling}
+
+An alternative approach to bias-management experimented with here is sub-sampling. As learned from the previous two sections, training a smaller dataset of better quality gives better results than a big one that is flawed. With this in mind, if we twist the idea of balancing out the data the other way round by only including 50\% of the training data marked as fake during processing, we achieve even better performance scores, as evidenced by Figure \ref{fig:bigDeal2}. Additionally, the removal of humor posts seems to have the same effect of all original, super-sampled, and sub-sampled data: it leads to underfitting during training, but \textit{considerably} higher performance during testing with a 28\% improvement on precision scores over the original (without humor posts)! When the model is trained in this manner it can be concluded that the expectations set in Section \ref{sec:intro} have been met.
+
+\begin{figure}[h!]
+    \centering
+    \subfloat[Train with humor\newline F1 = 0.7588470612370498 	\newline Precision 0.7380287310454908 	\newline Recall 0.7808739708676378]{{\includegraphics[width=5cm]{3a.png} }}
+    \qquad
+    \subfloat[Test with humor\newline F1 = 0.8413229282794501 	\newline Precision 0.8034066713981547 	\newline Recall 0.8829953198127926]{{\includegraphics[width=5cm]{3b.png} }}
+    \qquad
+    \subfloat[Train without humor\newline F1 = 0.695244055068836 	\newline Precision 0.7532203389830509 	\newline Recall 0.6455549099360837]{{\includegraphics[width=5cm]{3c.png} }}
+    \qquad
+    \subfloat[Test without humor\newline F1 = 0.8678485092667203 	\newline Precision 0.8975 	\newline Recall 0.8400936037441498]{{\includegraphics[width=5cm]{3d.png} }}
+    \caption{}
+    \label{fig:bigDeal2}
+\end{figure}
+
+\newpage
+With training data experimentation complete, Table \ref{table:importance} can be consulted with regards to which features out of the full list were considered as the most important by the classifier.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{|r|l|}
+\hline
+\multicolumn{1}{|c|}{\textbf{Feature}} & \multicolumn{1}{c|}{\textbf{Importance}} \\ \hline
+\texttt{hash\_count}                            & 0.16432887296729523                      \\ \hline
+\texttt{avg\_hash\_length}                      & 0.10439483551818075                      \\ \hline
+\texttt{mention\_count}                         & 0.10107713909346337                      \\ \hline
+\texttt{uppercase\_ratio}                       & 0.0972044030338526                       \\ \hline
+\texttt{avg\_word\_length}                      & 0.08893799760108224                      \\ \hline
+\texttt{tweet\_length}                          & 0.08810097132641487                      \\ \hline
+\texttt{negativity}                             & 0.08386167229858028                      \\ \hline
+\texttt{positivity}                             & 0.05479168705958722                      \\ \hline
+\texttt{hash\_words\_ratio}                     & 0.0416131854478863                       \\ \hline
+\texttt{has\_https\_link}                       & 0.0370562908842468                       \\ \hline
+\texttt{exmark\_count}                          & 0.027683922086035314                     \\ \hline
+\texttt{is\_retweet}                            & 0.02640012002349583                      \\ \hline
+\texttt{fullstop\_count}                        & 0.025781677540294624                     \\ \hline
+\texttt{word\_count}                            & 0.022954182172764855                     \\ \hline
+\texttt{tweets\_this\_hour}                     & 0.018264555205594973                     \\ \hline
+\texttt{qmark\_count}                           & 0.009909200443280862                     \\ \hline
+\texttt{emoji\_count}                           & 0.00763928729794373                      \\ \hline
+all others                             & 0.0                                      \\ \hline
+\end{tabular}
+\caption{Feature importance as generated by the sub-sampled random forest with humour entries excluded}
+\label{table:importance}
+\end{table}
+
+\newpage\clearpage
+\subsection{Single Tree Performance}
+To validate the decision to use ensemble learning as opposed to a single classifier, individual decision trees were also tested to evaluate the performance difference. As expected, the Random Forest Classifier incorporates wisdom of the crowd and prevents instability in prediction accuracy between individually generated trees. Figure \ref{fig:bigDealTree} gives one of many examples of decision trees generated with the aforementioned parameters. It is worth noting that the single trees \textit{can} show slightly better performance with humor tweets included (taking into account an average of F1 scores), though this is likely due to the tree being randomly aligned with the data in our test set. Generally, there is a variance of around 10\% in each of the accuracy metrics from tree to tree, which supports the use of an ensemble of predictors.
+
+
+\begin{figure}[h!]
+    \centering
+    \subfloat[Train with humor\newline F1 = 0.6924959216965743
+    \newline Precision 0.6696903963715244 \newline	Recall 0.7169094363521216]{{\includegraphics[width=5cm]{3a.png} }}
+    \qquad
+    \subfloat[Test with humor\newline F1 = 0.7427947598253274
+    \newline Precision 0.84375 \newline	Recall 0.6634165366614665]{{\includegraphics[width=5cm]{3b.png} }}
+    \qquad
+    \subfloat[Train without humor\newline F1 = 0.6049459041731067 	\newline Precision 0.6463011889035667 \newline	Recall 0.5685647879140034]{{\includegraphics[width=5cm]{3c.png} }}
+    \qquad
+    \subfloat[Test without humor\newline F1 = 0.7390593047034766 	\newline Precision 0.7768701633705933 \newline	Recall 0.7047581903276131]{{\includegraphics[width=5cm]{3d.png} }}
+    \caption{Confusion matrices of a single instance of a decision tree, using the parameters chosen by grid search}
+    \label{fig:bigDealTree}
+\end{figure}
+
+
+\newpage
+\clearpage
+\section{Conclusion}
+
+Overall, the classifier can be deemed successful by the metrics laid out in \ref{sec:intro}, but only when trained on appropriately balanced data. The features identified were generally useful where available, but again required sub-sampling data to overcome the inherent bias trained into the classifier by biased data. Other simple features which might be easily retrieved from Twitter to help classify the data could be a user's follower count, overall twitter activity levels, and retweet and favourite counts, which is left as an exercise for future work.
+
+On top of this, there are multiple ways in which this classifier can be improved. First and foremost, considering that one of the main aspects of the MediaEval challenge was to recognise fake news \textit{supported with photo-shopped images}\cite{DBLP:conf/mediaeval/2015}, access to the images themselves would provide the opportunity for image processing, which can enable an array of features extracted from this. Further sentiment analysis could provide more insight into the tone of the tweets. Establishing a system of user trust and reputation could easily help with filtering out spam profiles and verifying reliable sources. Event media tagging would be useful in checking whether the events reported actually happened and having a set of unaltered images to compare against for forgery will surely have a huge impact on the classification's efficiency. Finally, ensemble learning with different predictors should be considered to compensate for any weaknesses that decision trees might have with processing the proposed supplementary features.
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}

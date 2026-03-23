@@ -1,0 +1,197 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.8in]{geometry}
+\usepackage[]{textcomp}
+\usepackage{graphicx}
+\usepackage{listings} 
+
+\lstset{
+	numbers=left, 
+	numberstyle=\small, 
+	numbersep=8pt, 
+	frame = single, 
+	language=bash, 
+	framexleftmargin=20pt,
+	framexrightmargin=20pt,
+	showstringspaces=false}
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+\textsc{\Large University of Southampton}\\[1.5cm]
+\textsc{\Large BSc Computer Science}\\[0.5cm]
+\textsc{\large COMP1204 Data Management}\\[0.5cm]
+\HRule \\[0.4cm]
+{\huge \bfseries Database Theory and Practice}\\[0.4cm]
+\HRule \\[1.5cm]
+\Huge Anna Kutseva\\
+\Large ID: 28827082\\[3cm]
+{\large May, 2017}\\[3cm]
+\tableofcontents
+\end{titlepage}
+
+\section{Relational Model and ERD}
+\subsection*{EX1}
+
+\textbf{R1}(\underline{\textit{int:} reviewID}, \textit{int:} hotelID, \textit{double:} overallRating, \textit{int:} avgPrice, \textit{string:} hotelUrl, \textit{string:} author, \textit{string:} content, \textit{string:} date, \textit{string:} img, \textit{string:} numReaders, \textit{int:} numHelpful, \textit{int:} overall, \textit{int:} value, \textit{int:} rooms, \textit{int:} location, \textit{int:} cleanliness, \textit{int:} checkIn, \textit{int:} service, \textit{int:} businessService)\\
+Primary key : \textbf{reviewID}
+
+\subsection*{EX2}
+
+Candidate keys:
+\begin{itemize}
+    \item \textbf{reviewID} and \textbf{hotelID}
+\end{itemize}
+Fuctional dependencies:
+\begin{itemize}
+    \item reviewID $\,\to\,$ hotelID, overallRating, avgPrice, url, author, content, date, img, numReaders, numHelpful, overall, value, rooms, location, cleanliness, checkIn, service, businessService
+    \item hotelID $\,\to\,$ overallRating, avgPrice, url
+\end{itemize}
+
+
+
+\subsection*{EX3}
+
+\textbf{Hotels}(\underline{\textit{int:} hotelID}, \textit{double:} overallRating, \textit{int:} avgPrice, \textit{string:} hotelUrl)\\
+\textbf{Reviews}(\underline{\textit{int:} reviewID}, \textit{int:} hotelID, \textit{string:} author, \textit{string:} content, \textit{string:} date, \textit{string:} numReaders, \textit{int:} numHelpful, \textit{int:} overall, \textit{int:} value, \textit{int:} rooms, \textit{int:} location, \textit{int:} cleanliness, \textit{int:} checkIn, \textit{int:} service, \textit{int:} businessService)
+
+\begin{itemize}
+    \item 1NF - all domains have atomic data types.
+    \item 2NF - the primary key is a single attribute, so there isn't any partial dependency.
+    \item 3NF - all attributes depend only on the keys, which are \textit{reviewID} and \textit{hotelID}.
+    \item BCNF - all determinants are super keys, since there is only one in each schema.
+\end{itemize}
+\subsection*{EX4}
+
+\begin{center}
+    \includegraphics{erd}
+\end{center}
+
+\clearpage
+
+\section{Relational Algebra}
+
+\subsection*{EX5}
+For a given \textit{userID}:
+
+\[ ReviewsByUserID = \sigma_{author=userID} (Reviews)\]
+
+\subsection*{EX6}
+\[ ConsistentReviewers = \sigma_{entries>2} (\gamma_{author, COUNT(HotelID) \to reviewedHotels, COUNT(reviewID) \to entries } (Reviews)) \]
+\[ Result = \pi_{author, reviewedHotels}(ConsistentReviewers) \]
+
+\subsection*{EX7}
+
+\[ PopularHotels = \sigma_{numReviews>10} (\gamma_{hotelID, COUNT(reviewID \to numReviews)} (Reviews)) \]
+
+\subsection*{EX8}
+
+\[ HighRated = \sigma_{overallRating>3} (Hotels) \]
+\[ HighCleanliness = \sigma_{averageCleanliness \geq 5} (\gamma_{hotelID, AVG(Cleanliness) \to averageCleanliness} (Reviews)) \]
+\[ Result = HighRated \bowtie_{} HighCleanliness \]
+
+\section{SQL Commands}
+
+\subsection*{EX9}
+
+\lstset{language=SQL, caption=Creating the table}
+\begin{lstlisting}
+CREATE TABLE HotelReviews(
+reviewID int PRIMARY KEY,
+hotelID int UNIQUE,
+overallRating DECIMAL(1.1),
+avgPrice int,
+hotelUrl varchar(255),
+author varchar(255) NOT NULL,
+content text NOT NULL,
+date string NOT NULL,
+img varchar(255),
+reader int,
+helpful int,
+overall int,
+value int,
+rooms int,
+location int,
+cleanliness int,
+checkIn int,
+service int,
+businessService int
+);
+\end{lstlisting}
+
+\clearpage
+
+\subsection*{EX10}
+
+The content of generatesql.sh can be seen in \ref{appendix : code}
+
+\subsection*{EX11}
+
+\lstinputlisting[language=SQL,breaklines=true, showstringspaces=false, caption=Normalisation]{ex11.sql}
+
+\subsection*{EX12}
+
+\lstinputlisting[language=SQL, breaklines=true, showstringspaces=false, caption=Populating the normalised tables]{ex12.sql}
+
+\subsection*{EX13}
+
+The \textit{Hotels} table only has 4 attributes, so there is no need for slowing down potential queries with excessive indexing. Beside the default index on the primary key, the \textbf{overallRating} attribute is the more noteworthy out of the attributes of the table. It can support faster ranking of the hotels or selecting those rated in a certain range.\\
+However, the \textit{Reviews} table has a larger selection of attributes to choose from. Expected queries on that table are selections of reviews for a certain \textbf{hotelID}, reviews by specific \textbf{author}, reviews written on a particular \textbf{date}, or ordered chronologically. In addition to that, \textbf{overall} is another significant set of values that can be queried in multiple ways, because it holds the same kind of data as \textit{overallRating} in \textit{Hotels}
+
+\lstinputlisting[language=SQL, breaklines=true, showstringspaces=false, caption= Indexing]{ex13.sql}
+
+\subsection*{EX14}
+
+All queries from \textbf{EX14a} are included in the sections above.\\
+All queries from \textbf{EX14b} are included in this section.
+
+\lstinputlisting[language=SQL, breaklines=true, showstringspaces=false, caption=Reviewed by author]{ex5.sql}
+
+\lstinputlisting[language=SQL, breaklines=true, showstringspaces=false, caption=Number of hotels reviewed per author]{ex6.sql}
+\lstinputlisting[language=SQL, breaklines=true, showstringspaces=false, caption=Reviewed hotels]{ex7.sql}
+\clearpage
+\lstinputlisting[language=SQL, breaklines=true, showstringspaces=false, caption=Selection of highly rated hotels]{ex8.sql}
+
+\subsection*{EX15}
+\begin{itemize}
+
+    \item One of the major issues with the structure of the dataset is that without the addition of a special column to work as the primary key, there is no way to guarantee entirely unique reviews.\\
+    Potential candidate keys could have been:
+    \begin{itemize}
+        \item \textit{hotelID, author, date} - but there can be reviews by anonymous authors, so two anonymous author can write a review for the same hotel on the same day;
+    
+        \item \textit{hotelID, author, date, content} - technically could work as a primary key, but in case a copy-pasted review gets submitted, the UNIQUE constrains will not hold. Aside from that the \textit{content} column holds too much text to be used for indexing.
+    
+        \item \textit{All of the attributes} - even if the whole set of attributes is taken into account, it is still not impossible to produce a review that is identical to another. For that reason including the attribute \textit{reviewID} is the safest approach. Another option is to restrict the possibility of submitting reviews with the same content, thus allowing \textit{hotelID, author, date, content} to be the proper primary key.
+\end{itemize}
+
+    \item The \textit{date} attribute in its current format is of no use for many queries. The presence of such column should give possibilities to sort chronologically or select a time range. Although SQLite simply uses NUMERIC values for dates, it would still provide more flexibility than the string values being used in this case(that can only be used for selecting records from one specific date).
+    
+    \item In order to keep the integrity of the original dataset, \textit{avgPrice} has to be stored as a string as well, because of the dollar sign in front of the number. Since all average price values are in the same currency, the dollar sign could have been removed, letting the data type to be string, as long as all the "Unknown" values are replaced with NULL.
+    
+    \item Currently, \textit{overall} rating has the same weight as all the other possible ratings and user gives the numbers separately. It would be better to make it functionally dependent on the other ratings.
+
+\end{itemize}
+
+\section{Conclusions}
+\begin{itemize}
+    \item All of my work in the first two sections was used as a guide for the third section.
+    \item The introduction of \textit{reviewID} significantly simplified the normalisation. I concluded that it is better to have a simple primary key to ensure stability in the database.
+    \item I noticed that the conditions given in EX8 lead to no output, since 5 is the maximum cleanliness rating that could be given.
+    \item There were a couple of tags (like <span class="curConversion">) that were scattered thoughout the dataset, giving no information whatsoever. I did not include them in the relation. However I did include the image source tags, even though their sole purpose was marking newer reviews.
+\end{itemize}
+
+
+
+\clearpage
+\appendix
+
+\section{Script for EX10}
+\label{appendix : code}
+
+\lstinputlisting[language=Awk, breaklines=true, showstringspaces=false, caption=Generating the SQL file]{generatesql.sh}
+
+
+\end{document}

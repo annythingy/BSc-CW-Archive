@@ -1,0 +1,123 @@
+\title{COMP3222/6246 Coursework 1\\Machine Learning with Python \& Scikit-Learn}
+\author{Anna Kutseva}
+\date{}
+
+\documentclass[12pt]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{listings}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{multicol}
+
+\begin{document}
+\maketitle
+
+\section{Loading the Diabetes Data Set}
+\large
+\begin{lstlisting}[language=Python]
+    from sklearn import datasets
+    diabetes = datasets.load_diabetes()
+\end{lstlisting}
+
+\section{Data Splitting, Linear Regression and RMSE}
+
+Model parameters:\\
+\texttt{\\
+ -30.19251562, -222.79292643,  537.09495797,  348.69038369, -959.43875695,\\
+  661.39245503,   87.69234037,   58.74653646, 860.58435887,   79.95616939\\
+}\\
+which are the coefficients corresponding to:\\
+Age, Sex, BMI, BP, S1, S2, S3, S4, S5, S6
+\\\\
+\texttt{
+RMSE of training set =  53.143728304424464\\
+RMSE of the test set =  55.650424755782865}
+\\\\\\
+After repeating the operations leading to the output above 10 times:\\\\
+\texttt{
+RMSE mean average of training set =  53.29275254140947\\
+RMSE mean average of the test set =  55.02851568330526
+\\\\
+RMSE standard deviation of training set =  0.6952133796648673\\
+RMSE standard deviation of the test set =  3.168579589902993
+}
+
+\begin{centering}
+\begin{table}[]
+\begin{tabular}{| m{10cm} | m{3cm}| m{3cm} | }
+\multicolumn{3}{c}{Output from splitting the data set and evaluating the Root Mean Square Error 10 times} \\
+\hline
+Model parameters & Train RMSE & Test RMSE\\
+\hline
+{[} 14.13580859 -277.63723937 498.48527713 237.49091887 -562.60132732 274.78765701 -60.40286759 69.13994256 673.00449233 125.29984056{]}                       & 53.3897 & 55.6193 \\ \hline
+{[} 8.28168767 -233.14905767 504.91934266 332.17455976 -799.31581738 536.38288823 65.84601284 102.92677854 770.41425362 58.09933542{]}                         & 54.8797 & 47.7093 \\ \hline
+{[} -24.71279373 -280.51810467 513.63194342 268.29245029 -1042.81378654 556.56506271 215.30115501 328.41635742 802.50918062 85.03613841{]}                     & 52.7231 & 57.8612 \\ \hline
+{[} -49.12275982 -249.10384357 547.49082763 254.69191419 -241.85782061 18.3558517 -88.95262921 87.3983696 637.70162724 98.12520441{]}                          & 52.4133 & 59.1506 \\ \hline
+{[} -41.22900462 -212.97237611 490.81972533 380.29195847 -816.96218496 540.13621171 132.71527759 184.43295055 769.60317546 40.20394383{]}                      & 52.5386 & 57.6016 \\ \hline
+{[} 6.55593265e-02 -2.17852104e+02 6.20018297e+02 2.50292179e+02 -6.55793809e+02 3.05843270e+02 1.00233220e+02 2.21098225e+02 7.30027288e+02 5.76910085e+01{]} & 53.2666 & 55.4584 \\ \hline
+{[} -11.39935998 -228.58622366 497.4588755 325.78184401 -676.05056991 391.89643385 -10.59346165 130.81008782 703.94226923 86.57926529{]}                       & 53.3477 & 54.2583 \\ \hline
+{[} -16.74601199 -269.94971166 529.51105299 270.37758696 -718.29958399 487.10816811 75.96102685 80.2636656 812.74665539 50.63316493{]}                         & 53.4392 & 54.6719 \\ \hline
+{[} -36.25816395 -193.85327311 499.35911949 320.20885173 -978.4626484 623.73420158 209.18149607 261.97098883 780.32702504 100.19773255{]}                      & 53.2765 & 54.8959 \\ \hline
+{[} -18.66357764 -248.28366283 555.25043121 310.99502469 -789.70424498 466.88109286 128.07676805 211.47473711 747.69405868 60.9546464 {]}                      & 53.6532 & 53.0587 \\ \hline
+\end{tabular}
+\end{table}
+\end{centering}
+
+\section{Linear Regression Evaluation}
+
+\includegraphics[width=\textwidth]{output_6_1.png}
+
+The above figure has been created by calculating the RMSE for all posible sizes of the test set - from 1\% to 99\% of the full data set. Each percentage step has been repeated 1000 times to obtain the average RMSE value and smooth out the graph lines.
+
+The error spike at the leftmost part is present because at 1\% the model only depends on a cuple of data points, so it fits itself around them in such a way that the RMSE is either 0 or very close to it. The RMSE of the test set then entirely depends on how lucky the random selection of those 4 points was. At 2-3\% the selection is still too small to be a accurate representation, but the increased likelihood of having an outlier, combined with the abnormally large impact of each single data point to the model, results in great deviations the maximised error rate of over 175. With the addition of more data points this imbalance gradually gets neutralised. Naturally, the only time the accuracy of the test set predictions sightly exceeds the train set predictions is when the entirety of the data is allocated for training and there are only a handful of points for testing.
+
+However, there seems to be no accuracy improvement beyond test size over 20-30\%, regardless of the increased volumes of training data. The figure proves that linear regression applied to the diabetes data set leads to predictions that, at best are useful roughly two out of three times and cannot be further improved, even if more data is being given for fitting.
+
+\section{Polynomial Regression}
+
+\includegraphics[width=0.5\textwidth]{output_9_0.png}
+\includegraphics[width=0.5\textwidth]{output_9_1.png}
+\includegraphics[width=0.5\textwidth]{output_9_2.png}
+\includegraphics[width=0.5\textwidth]{output_9_3.png}
+\includegraphics[width=0.5\textwidth]{output_9_4.png}
+\includegraphics[width=0.5\textwidth]{output_9_5.png}
+\includegraphics[width=0.5\textwidth]{output_9_6.png}
+\includegraphics[width=0.5\textwidth]{output_9_7.png}
+\includegraphics[width=0.5\textwidth]{output_9_8.png}
+\includegraphics[width=0.5\textwidth]{output_9_9.png}
+
+To compare the generated polynomial features against their linear counterparts I've focused on performing linear regression over the set of polynomials for each feature for each degree requested, rather than the entire feature set as a whole.
+
+In comparison with linear regression, low degrees of polynomial regression on this data set provide marginal improvement to predictions. Degrees 2 and 5 add some curvature to their graphs as the models they represent take into account feature values up to the power of 2 and 5 respectively. On the other hand, this means higher degrees result in the occasional overfitting. This is notable for degree 10, where even small coefficients for the feature can produce extreme values for the response of interest value.
+
+\newpage
+\section{Lasso}
+
+\includegraphics[width=\textwidth]{output_12_1.png}
+
+Lasso performs regularisation on the model provided by the data set, evaluating the importance of each parameter and determining its weight and whether it should be included at all. The lower the alpha value, the harsher the evaluation is. As shown in the figure, there is a strong correlation between the value of $\alpha$ and the error measure. Additionally, with the increasing of  $\alpha$ and RMSE, the difference between train set and test set predictions accuracy grows smaller. 
+
+It is worth noting that as the value of $\alpha$ approaches 0 (observing from right to left), the harshness of the evaluation reaches a point (between the 0.0 and 0.2 marks) after which potentially important feature values are being ignored, thus raising RMSE. This point helps to determine the optimal value of $\alpha$ - such that it brings the best balance between discounting redundant information and considering information of potential value.
+
+\section{Lasso $\alpha$}
+
+\texttt{
+Optimal Alpha: 0.05320867952584516\\
+Parameters:\\
+  -0.         -191.56399555  521.52338972  293.93175801  -96.43982491\\
+   -0.         -221.91378926    0.          510.24372145   51.68979131
+  }
+corresponding to:\\
+Age, Sex, BMI, BP, S1, S2, S3, S4, S5, S6
+\newpage
+\section{Decision Trees}
+
+\begin{multicols}{2}
+    \includegraphics[height=0.35\textwidth, angle = 90]{output_last.png}
+    \columnbreak\\
+    The decision tree attempts to determine which of the training data points each input test is closest to. It is not able to interpolate the output value between any two nodes beyond taking an average value by early termination part-way through the decision tree. Because of this the decision tree structure and decision ordering is primarily dependant on the clustering of the training data set used to construct it and its test RMSE is tied to how closely that training data represents the set of test data points rather than how well the training and test data represent the model (like with linear regression).
+\end{multicols}
+
+
+
+\end{document}

@@ -1,0 +1,199 @@
+\documentclass[titlepage]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{indentfirst}
+
+\title{TripAdvisor Data Analysis}
+\author{Anna Kutseva}
+\date{March 2017}
+
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+\textsc{\Large University of Southampton}\\[1.5cm]
+\textsc{\Large BSc Computer Science}\\[0.5cm]
+\textsc{\large Unix Coursework}\\[0.5cm]
+\HRule \\[0.4cm]
+{\huge \bfseries TripAdvisor Data Analysis}\\[0.4cm]
+\HRule \\[1.5cm]
+\Large Anna Kutseva\\[3cm]
+{\large March,2017}\\[3cm]
+\vfill
+\end{titlepage}
+
+\section{Scripts}
+
+\subsection[Section Title. Section Subtitle]{Counting Reviews\\ {countreviews.sh}}
+
+The purpose of this script is to order and print out the names of the hotels in the folder passed as an argument and sort them by the number of reviews they have.
+
+\lstset{language=bash, breaklines=true, showstringspaces=false}
+\begin{lstlisting}
+#!/bin/bash
+cd $1
+grep -c '<Overall>' hotel_* | sed 's/.dat:/ /' | sort -k2nr
+\end{lstlisting}
+
+\begin{itemize}
+  \item The \textbf{cd \$1} command sets the folder passed as an argument as the current directory, so that the subsequent commands can access the needed files.
+  \item The \textbf{grep} command finds all pattern matches of the word \textit{$<$Content$>$}, since in every review there is only one occurrence of this word. 
+    \begin{itemize}
+    \item The \textbf{-c} flag adds the count of the matches to the output.
+    \item This command is executed for every file in the given folder, whose name starts with \textbf{\textit{hotel\_}}
+    \end{itemize}
+  \item The \textbf{sed} command modifies the output so that it follows the specifications by replacing the \textit{.dat:} sub-string with an empty space, thus removing the file extension.
+  \item The \textbf{sort} command arranges the output lines in a descending order by the values in the right column.
+  \begin{itemize}
+    \item The \textbf{k2} flag indicates that the data will be sorted by the values in the right column.
+    \item The \textbf{n} flag ensures that the sorting is done by the numerical value, not alphabetically. 
+    \item The \textbf{r} flag reverses the sort order, so that the hotel with the highest number of reviews appears first in the output.
+  \end{itemize}
+\end{itemize}
+\clearpage
+
+\subsection[Section Title. Section Subtitle]{Average Reviews\\ {averagereviews.sh}}
+This script calculates the average overall rating of every hotel and sorts the results in a descending order with a loop that goes through every .dat file in the folder passed as an argument.
+
+\begin{lstlisting}
+#!/bin/bash
+for f in "$1"/*.dat
+do
+	count="$(grep -c '<Overall>'  $f)"
+	score="$(grep '<Overall>' $f |
+	    awk 'BEGIN{FS="<Overall>"} {sum += $2} END{print sum}')"
+	echo "$(basename $f ".dat") $(echo "$score/$count" | bc -l)"
+done | sort -k2nr | awk '{printf "%s %1.2f\n", $1, $2}'
+
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{\textit{"\$1/*.dat"}} is the collection of files the for each loop goes through.
+  \item \textbf{count} and \textbf{score} are the variables needed for the calculation. They are assigned values using a combination of \textbf{grep} and \textbf{awk}
+      \begin{itemize}
+        \item \textbf{\textit{count}} is extracted the same way as in \underline{\textit{countreviews.sh}}. Its value is obtained from the output of the command in the brackets.
+        \item \textbf{\textit{score}} uses \textbf{grep} to locate all lines with a pattern match. The same pattern is used as a \textit{field separator} in \textbf{awk}. The sub-strings following the field separator become the second column and their numerical values are added together in the \textbf{\textit{sum}} of all ratings for the current file \textbf{f} to get the value. The result becomes the value of \textbf{score}.
+      \end{itemize}
+  \item \textbf{echo} prints out the name of the current hotel and its calculated \textit{mean average}.
+  \item \textbf{b}asic \textbf{c}alculator is piped to \textbf{echo} with an \textbf{-l} flag defining the standard math library and setting the scale. This is done to make the calculation of floating point numbers possible.
+  \item \textbf{sort} is used on the same principle as in \underline{\textit{countreviews.sh}}.
+  \item \textbf{awk \{ printf \}} formats the output
+  \begin{itemize}
+    \item The \textbf{\%s} modifier lets all characters of the first string, which is the name of the hotel, to be printed.
+    \item The \textbf{\%1.2f\textbackslash n} modifier lets up to 2 digits of the second echoed column after the decimal point to be printed.
+  \end{itemize}
+\end{itemize}
+\clearpage
+
+\subsection[Section Title. Section Subtitle]{Statistical Significance\\ {statistical\_sig.sh}}
+The following script takes 2 hotel names and finds the corresponding .dat files. It then initialises several variables to compute the t-statistic and compares it to the critical value. \\ \textbf{bc -l} is piped to most commands to make the calculation of non-integer values possible. \\ Code from the first two scripts gets recycled.
+
+\begin{lstlisting}
+#!/bin/bash
+
+n1="$(grep -c '<Overall>' $1/$2.dat)"
+n2="$(grep -c '<Overall>' $1/$3.dat)"
+mean1="$(echo "$(grep '<Overall>' $1/$2.dat | awk 'BEGIN{FS="<Overall>"} {sum += $2} END{print sum}')/$n1" | bc -l)"
+mean2="$(echo "$(grep '<Overall>' $1/$3.dat | awk 'BEGIN{FS="<Overall>"} {sum += $2} END{print sum}')/$n2" | bc -l)"
+reviews1="$(grep -o '<Overall>.*' $1/$2.dat | grep -o '[0-9]*')"
+reviews2="$(grep -o '<Overall>.*' $1/$3.dat | grep -o '[0-9]*')"
+
+#sum1 and sum2 are initially given the value of 0 to make starting the loop possible
+sum1=0;
+sum2=0;
+
+for R in $reviews1
+	do
+	sum1=$(echo "$sum1+(($R-$mean1)^2)" | bc -l)
+done
+
+for R in $reviews2
+	do
+	sum2=$(echo "$sum2+(($R-$mean2)^2)" | bc -l)
+done
+
+var1=$(echo "$sum1/($n1-1)" | bc -l)
+var2=$(echo "$sum2/($n2-1)" | bc -l)
+
+s=$(echo "sqrt((($n1-1)*$var1+($n2-1)*$var2)/($n1+$n2-2))" | bc -l)
+t=$(echo "(($mean1-$mean2) / (sqrt((($n1-1)*$var1+($n2-1)*$var2)/($n1+$n2-2)) * sqrt((1/$n1) + (1/$n2))))" | bc -l)
+
+printf "t: %1.2f\n" $t
+printf "Mean %s: %1.2f, SD: %1.2f\n" $2 $mean1 $(echo "sqrt($var1)" | bc -l)
+printf "Mean %s: %1.2f, SD: %1.2f\n" $3 $mean2 $(echo "sqrt($var2)" | bc -l)
+#To make sure the absolute value of t is used: in case it turns out to be a negative number, it gets swapped with its opposite
+echo | awk -v t=$t -v cv=$4 'BEGIN{if (t < 0) {t=-t}} {if (t > cv) {print "1"} else {print "0"} }''
+
+\end{lstlisting}
+\clearpage
+\begin{itemize}
+  \item \textbf{reviews1\&2} arrays are created
+  \begin{itemize}
+  \item The \textbf{-o} flag makes \textbf{grep} work only on lines with a pattern match.
+    \item The \textbf{[0-9]*} pattern indicates that \textbf{grep} should take either a number or nothing from the matching line when adding each new element to the array.
+  \end{itemize}
+  \item The \textbf{for each} loops use the arrays. They take the value of each review and use it to calculate the upper part of the fractal in the subsequent formula (where \textit{Xi} is the value of a review from a total of \textit{i} reviews): 
+       
+\[sd^2 = \frac{\sum (X_{i} - \bar{X})^2}{N-1}\]
+  
+  \begin{itemize}
+    \item As \textbf{s}tandard \textbf{d}eviation equals $\surd{\sigma}$, for evaluating the \textit{t-statistic} only \textit{variance} is used for convenience.
+  \end{itemize}
+  \item The \textit{grand standard deviation} is calculated with this formula:
+  
+  \[ s = \sqrt{\frac{(n_{1}-1)\sigma_{1} + (n_{2}-1)\sigma_{2}}{n_{1} + n_{2} - 2}}  \]
+  
+  \item Then the \textit{t-statistic} is calculated with this one:
+  
+  \[ t = \frac{\bar{X_{1}} - \bar{X_{2}}}{s \sqrt{\frac{1}{n_{1}} - \frac{1}{n_{2}}}} \] 
+  
+  \item The \textit{mean averages} of both hotels are printed out, along with their standard deviation values, which are simply the square roots of their respective variances.
+  \item The result is compared to the \textit{critical value}. If the \textit{t-statistic} is greater, \textbf{1} gets printed out, otherwise \textbf{0} gets printed out.
+\end{itemize}
+\clearpage
+
+\section{Hypothesis Testing}
+The problem that needs to be resolved is whether the order of the hotels by ratings strongly determines their actual quality. For this test the two highest rated hotels were taken as the two samples.
+\medskip
+
+H\textsubscript{0}: There is no statistically significant difference between the top two hotels.
+
+H\textsubscript{A}: There is a statistically significant difference between the top two hotels. 
+\smallskip
+
+It was assumed that the two samples have equal variance and unequal sample size, \\therefore: $df=n_{1}+n_{2}-2$.
+A two-tail t-test was performed. The null hypothesis was validated with: 
+\begin{itemize}
+  \item t=0.03 $<$ 1.97 at a=0.05
+  \item df=449
+  \item Mean\textsubscript{1}=4.779527559
+  \item Mean\textsubscript{2}=4.777777778
+\end{itemize}
+Conclusively, the two hotels are the same in terms of rating.
+
+\section{Discussion}
+
+  Storing data in plain .dat files may at first seem like a simple solution, but it is this simplicity that will lead to major complications as soon as any changes in the data structure are attempted. The data is virtually unusable without the programs written to process it, and the latter are heavily dependent on the format of the files. That gives no flexibility whatsoever and makes data queries difficult. Significant alterations of the initially established system are purely unreasonable. Fundamentally, not only does it take excessive efforts, but produces unsatisfying results. Another potential problem is working with large scale data, which will be a heavy burden to process with such an elementary approach.
+\smallskip
+  
+The introduction of a \textit{database management system} will considerably boost the efficiency of data management because it:
+\begin{itemize}
+
+  \item can work with large amounts of information and deal with complicated queries and still maintain performance.
+  \item allows advanced organisation of the data and easier retrieval, update and manipulation with the use of indexes.
+  \item can have access permissions to improve security.
+  \item can be accessed concurrently and supports transactions, which guarantees stability.
+  \item lets the data and the software used to process it be handled separately, changes in the code or relocation of data do not break the system.
+  \item ensures durability and integrity of information.
+  \item is clearly faster.
+\end{itemize}
+\smallskip
+
+ Flat files can be modified by anybody, so information in those files can easily be modified, fabricated, corrupted or removed altogether. Utilising a database instead will provide the security needed and will insure against data duplication and corruption.
+
+
+\end{document}
